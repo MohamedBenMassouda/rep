@@ -17,7 +17,7 @@ pull-up. You answer from the notification, and your targets move with you.
   towards the weekly caps and lean towards skill practice.
 - **Max test.** A guided test places every ladder at the hardest movement you can do for real and
   sets targets from your numbers. A reminder comes every 6 weeks.
-- **Weekly boss challenge**, protein check-in, bedtime reminder and a daily summary with streaks.
+- **Weekly boss challenge**, creatine reminder (10:00, even while paused), protein check-in, bedtime reminder and a daily summary with streaks.
 - **Waits when you're busy:** a call or recording using the mic, screen sharing, or any pause file
   you name (e.g. a focus timer or the lock screen). In a meeting, tap **Meeting** on a card or run
   `rep pause [minutes]`: nothing is sent until it's over, then the card comes back.
@@ -100,14 +100,14 @@ per muscle against those groups' weekly caps and skips them for that day's chall
 | `[profile]` | `body_weight_kg`, `level` (beginner / intermediate / advanced), `skills` |
 | `[schedule]` | `start_hour`, `end_hour`, gap between challenges, `snooze_minutes`, `reminder_minutes` |
 | `[training]` | `routine`, `sets_per_muscle`, `weekly_caps`, `session_allowances` (used when there is no routine), skill share on training / rest days, boss settings, `streak_minimum`, `retest_days`, `pack_file` |
-| `[nudges]` | `protein`, `bedtime`, `summary` times (`HH:MM` or `off`) |
+| `[nudges]` | `creatine`, `protein`, `bedtime`, `summary` times (`HH:MM` or `off`) |
 | `[display]` | `notifier` (auto / quickshell / desktop / terminal), `quickshell_kind`, `line_command` |
 | `[conditions]` | `pause_files`, `check_microphone`, `check_screen_share` |
 | `[sync]` | `url` and `token` of your cloud Worker; empty keeps everything on this computer |
 
 `line_command` lets another program supply the lines on the cards, e.g. a themed set of quips:
 `line_command = "my-quips {kind}"` is called with `challenge`, `done`, `level_up`, `boss`,
-`protein` or `bedtime`, and its output replaces the pack's line.
+`creatine`, `protein` or `bedtime`, and its output replaces the pack's line.
 
 ### Exercise packs
 
