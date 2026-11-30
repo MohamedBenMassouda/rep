@@ -234,8 +234,10 @@ class App:
         self.save()
 
         return "Training resumed."
+
     def away(self, day_name, hour_name):
         today = self.clock().date()
+        hour_name = hour_name.strip().lower()
         day = away_day(day_name, today)
         hour = None if hour_name == HOME else away_hour(hour_name)
 

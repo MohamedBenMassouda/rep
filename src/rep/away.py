@@ -7,6 +7,8 @@ HOURS_IN_DAY = 24
 DAY_TODAY = "today"
 DAY_TOMORROW = "tomorrow"
 HOME = "home"
+PLACE_HOME = "Home"
+PLACE_OUT = "Out"
 NO_AWAY_DAYS = "none"
 WEEKLY_SEPARATOR = ","
 DAY_FORMAT = "%a %d %b"
@@ -97,7 +99,7 @@ def away_plan_lines(schedule, away_days, today):
 
     for day, hour in sorted(upcoming_away(away_days, today).items()):
         end_hour = end_hour_on(datetime.date.fromisoformat(day), schedule, away_days)
-        place = "Home" if hour is None else "Out"
+        place = PLACE_HOME if hour is None else PLACE_OUT
         lines.append(f"{place} on {day_text(datetime.date.fromisoformat(day))}: challenges until {hour_text(end_hour)}")
 
     return lines or [f"No away days: challenges until {hour_text(schedule['end_hour'])} every day."]

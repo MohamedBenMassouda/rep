@@ -125,7 +125,7 @@ class AppTests(unittest.TestCase):
 
         self.assertEqual(self.fresh_app().state["away_days"], {"2026-11-20": 14})
         self.assertIn("14:00", reply)
-        self.fresh_app().away("friday", HOME)
+        self.fresh_app().away("friday", HOME.capitalize())
         self.assertEqual(self.fresh_app().state["away_days"], {"2026-11-20": None})
 
     def test_an_away_day_needs_a_known_day_and_an_hour(self):
