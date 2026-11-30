@@ -284,6 +284,16 @@ class App:
 
         return self.rate(token, rating, done)
 
+    def skip_set(self, token):
+        pending = self.pending_with(token)
+
+        if pending is None:
+            return "ignored: that challenge was already answered"
+
+        pending["stage"] = STAGE_ASK
+
+        return self.answer(token, ANSWER_SKIP)
+
     def note_reps(self, token, done):
         pending = self.pending_with(token)
 

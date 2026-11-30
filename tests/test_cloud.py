@@ -2,13 +2,13 @@ import datetime
 import unittest
 import zoneinfo
 
-from rep.app import ANSWER_DONE, MEETING_PAUSE_MINUTES
+from rep.app import ANSWER_DONE, MEETING_PAUSE_MINUTES, STAGE_RATE
 from rep.cloud import (AI_NOT_SET_UP, DESKTOP_COMMAND, DESKTOP_SYNC, MAXIMUM_TEST_RESULT, NOT_CONFIGURED,
-                       NOTE_NOT_UNDERSTOOD, PURPOSE_COACH, PURPOSE_NOTE, STATUS_TESTING, TEST_NOT_RUNNING, TEST_SESSION_SECONDS, Brain, SqlStore)
+                       NOTE_NOT_UNDERSTOOD, NOTE_SKIPPED, NOTED_REPLY, PURPOSE_COACH, PURPOSE_NOTE, STATUS_TESTING, TEST_NOT_RUNNING, TEST_SESSION_SECONDS, Brain, SqlStore)
 from rep.notifiers.telegram import METHOD_CLEAR_BUTTONS, METHOD_SEND
 from rep.progression import RATING_STEADY
 from rep.notifiers.telegram import MESSAGE_LIMIT, TEST_START, split_message
-from rep.store import EVENT_SESSION, EVENT_SET, EVENT_TEST, new_event
+from rep.store import EVENT_SESSION, EVENT_SET, EVENT_SKIP, EVENT_TEST, new_event
 from rep.sync import pack_digest
 from rep.config import DEFAULTS
 from tests.helpers import config_with, default_pack_raw, model_json, model_response, seeded_random, sqlite_execute
@@ -405,6 +405,28 @@ class CloudTests(unittest.TestCase):
         self.assertEqual([event["amount"] for event in sets], [REPS_WRITTEN])
         self.assertEqual(telegram_calls(answered, METHOD_CLEAR_BUTTONS)[0]["payload"]["message_id"], TAPPED_MESSAGE)
         self.assertIn("ignored", self.replies(repeated))
+
+    def test_a_skip_note_skips_the_card_even_after_done_was_tapped(self):
+        self.with_model()
+        self.command("now")
+        self.command("answer", self.pending()["token"], ANSWER_DONE)
+
+        answered = self.answer_model(self.send("skip, my wrist hurts"), model_json({"answer": "skip"}))
+
+        skips = [event for event in self.brain().export()["events"] if event["type"] == EVENT_SKIP]
+        self.assertIsNone(self.pending())
+        self.assertEqual(len(skips), 1)
+        self.assertEqual(self.replies(answered), NOTE_SKIPPED)
+
+    def test_a_done_note_without_reps_asks_for_the_feeling_without_inventing_a_number(self):
+        self.with_model()
+        self.command("now")
+        self.command("answer", self.pending()["token"], ANSWER_DONE)
+
+        answered = self.answer_model(self.send("done"), model_json({"answer": "done"}))
+
+        self.assertEqual(self.replies(answered), NOTED_REPLY)
+        self.assertEqual(self.pending()["stage"], STAGE_RATE)
 
     def test_a_note_the_model_did_not_understand_changes_nothing(self):
         self.with_model()

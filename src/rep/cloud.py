@@ -97,6 +97,7 @@ NOT_CONFIGURED = "not set up yet: run `rep tick` on your desktop once"
 IGNORED_ARGUMENTS = "ignored: those arguments don't make sense"
 NOTHING_TO_RATE = "No set is waiting for a rating right now."
 TYPED_REPS_REPLY = "Got {done}. Now tap how it felt on the card above."
+NOTED_REPLY = "Noted. Now tap how it felt on the card above."
 TELEGRAM_HELP = "\n".join((
     "rep sends your challenge cards here. Tap the buttons to answer them; while a set waits for its rating, "
     "send the reps you did as a number first.",
@@ -586,7 +587,7 @@ class Brain:
         app = self.build_app()
 
         if note["answer"] == NOTE_SKIP:
-            text = app.answer(token, ANSWER_SKIP)
+            text = app.skip_set(token)
         elif note["rating"] is None:
             text = app.note_reps(token, note["reps"])
         else:
@@ -594,7 +595,8 @@ class Brain:
 
         cleared = self.clear_open_message() if app.state["pending"] is None else []
         outcome = self.finish(app, text)
-        replies = {ANSWER_SKIP: NOTE_SKIPPED, STATUS_NOTED: TYPED_REPS_REPLY.format(done=note["reps"])}
+        noted = NOTED_REPLY if note["reps"] is None else TYPED_REPS_REPLY.format(done=note["reps"])
+        replies = {ANSWER_SKIP: NOTE_SKIPPED, STATUS_NOTED: noted}
         reply = send_long_text(self.chat_id, replies.get(text, text))
 
         return {**outcome, "telegram": cleared + (outcome["telegram"] or reply)}
