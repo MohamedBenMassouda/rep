@@ -11,6 +11,7 @@ ACTION_SCHEDULE_FIRST = "schedule_first"
 ACTION_REMIND = "remind"
 ACTION_CHALLENGE = "challenge"
 NUDGE_KINDS = ("protein", "bedtime")
+SUPPLEMENT_NUDGE_KINDS = ("creatine",)
 STAMP_RETEST = "retest_reminder"
 STAMP_SUMMARY = "summary"
 DISABLED_TIME = "off"
@@ -53,17 +54,31 @@ def within_active_hours(now, schedule):
     return schedule["start_hour"] <= now.hour < schedule["end_hour"]
 
 
+def due_nudge(now, state, nudges, kinds):
+    for kind in kinds:
+
+        if clock_time_reached(now, nudges[kind]) and not stamped_today(state, kind, now.date()):
+            return Decision(ACTION_NUDGE, kind)
+
+    return None
+
+
 def decide(now, state, config, pack, events, busy_reason, chooser):
     today = now.date()
     nudges, schedule = config["nudges"], config["schedule"]
 
+    supplement_nudge = due_nudge(now, state, nudges, SUPPLEMENT_NUDGE_KINDS)
+
+    if supplement_nudge:
+        return supplement_nudge
+
     if now.timestamp() < state["paused_until"]:
         return None
 
-    for kind in NUDGE_KINDS:
+    training_nudge = due_nudge(now, state, nudges, NUDGE_KINDS)
 
-        if clock_time_reached(now, nudges[kind]) and not stamped_today(state, kind, today):
-            return Decision(ACTION_NUDGE, kind)
+    if training_nudge:
+        return training_nudge
 
     if clock_time_reached(now, nudges["summary"]) and not stamped_today(state, STAMP_SUMMARY, today):
         return Decision(ACTION_SUMMARY)

@@ -7,7 +7,9 @@ from rep.scheduler import (ACTION_CHALLENGE, ACTION_NUDGE, ACTION_REMIND, ACTION
 from rep.store import EVENT_TEST
 from tests.helpers import FIXED_NOW, config_with, default_pack, event_at, fresh_state, seeded_random
 
-NO_NUDGES = {"protein": "off", "bedtime": "off", "summary": "off"}
+PAUSED_DAYS = 5
+MINUTES_BEFORE_CREATINE = 10
+NO_NUDGES = {"creatine": "off", "protein": "off", "bedtime": "off", "summary": "off"}
 MINUTES_BEFORE_REMINDER = 5
 
 
@@ -59,12 +61,22 @@ class SchedulerTests(unittest.TestCase):
         self.assertIsNone(self.decide(now=night))
 
     def test_nudges_and_the_summary_fire_once_a_day_at_their_time(self):
-        self.config["nudges"] = {"protein": "20:00", "bedtime": "off", "summary": "21:00"}
+        self.config["nudges"] = {"creatine": "off", "protein": "20:00", "bedtime": "off", "summary": "21:00"}
         evening = FIXED_NOW.replace(hour=21, minute=30)
 
         self.assertEqual(self.decide(now=evening), type(self.decide(now=evening))(ACTION_NUDGE, "protein"))
         self.state["stamps"]["protein"] = evening.date().isoformat()
         self.assertEqual(self.decide(now=evening).action, ACTION_SUMMARY)
+
+    def test_the_creatine_reminder_fires_once_a_day_even_while_training_is_paused(self):
+        self.config["nudges"]["creatine"] = "10:00"
+        morning = FIXED_NOW.replace(hour=10, minute=3)
+        self.state["paused_until"] = (morning + datetime.timedelta(days=PAUSED_DAYS)).timestamp()
+
+        self.assertIsNone(self.decide(now=morning - datetime.timedelta(minutes=MINUTES_BEFORE_CREATINE)))
+        self.assertEqual(self.decide(now=morning).detail, "creatine")
+        self.state["stamps"]["creatine"] = morning.date().isoformat()
+        self.assertIsNone(self.decide(now=morning))
 
     def test_a_retest_is_suggested_when_there_was_never_a_test(self):
         self.events, self.state["stamps"] = [], {}
