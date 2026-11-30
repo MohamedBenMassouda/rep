@@ -3,7 +3,7 @@
 rep is a command-line calisthenics trainer for one person on a Linux desktop. A systemd user timer
 runs `rep tick` every 3 minutes. The tick decides whether something is due and what: a challenge
 (a hard set counted against weekly per-group caps, skill practice, or a weekly boss), a nudge
-(protein, bedtime), the daily summary or a retest reminder. The user answers from a notification
+(creatine, protein, bedtime), the daily summary or a retest reminder. The user answers from a notification
 card, and its buttons call `rep answer` / `rep rate` back with a challenge token. Moving parts:
 an exercise pack (JSON), a TOML config, `state.json` + `events.jsonl` in `~/.local/state/rep`,
 and pluggable notifiers (Quickshell flyout over IPC, desktop notifications via `notify-send`, terminal).
@@ -111,7 +111,8 @@ exposing `show(card)`. Desktop-specific code stays in `src/rep/notifiers/<backen
 ## Scheduling and progression contract
 
 - **`scheduler.decide()`** is pure: given `now`, state, config, pack, events, the busy reason
-  and a random source, it returns a `Decision` and changes nothing. Order: nothing while
+  and a random source, it returns a `Decision` and changes nothing. Order: the creatine nudge
+  (a supplement, so no pause holds it back), nothing while
   `state["paused_until"]` is ahead (`App.pause()`), nudges (protein,
   bedtime), summary, then outside active hours nothing, retest reminder, first-run scheduling,
   "not due or busy", remind the pending card after `reminder_minutes`, else a new challenge.
@@ -182,7 +183,7 @@ its state transition runs again from the top:
   completion for `rep session`. `App` replaces `session_allowances` with the routine's on load
   (`routine.session_allowances()`), so everything downstream reads one table.
 - **Line kinds** passed to `line_command` and looked up in packs: `challenge`, `done`,
-  `level_up`, `boss`, `protein`, `bedtime`.
+  `level_up`, `boss`, `creatine`, `protein`, `bedtime`.
 - **Event types:** `set`, `skip`, `session`, `test`. Counting code filters on `type`.
 - **`App` takes a store** (`FileStore`, `MemoryStore`, or the cloud's `SqlStore`) and a `busy_check`.
   `App.events` is a lazy `EventLog`: a tick with nothing due must not read the history. The last

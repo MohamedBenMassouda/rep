@@ -290,6 +290,8 @@ class App:
         if kind == "protein":
             low, high = protein_range_grams(self.config)
             self.notifier.show(Card(self.line("protein") or "Protein check", f"Target today: about {low}-{high} g."))
+        elif kind == "creatine":
+            self.notifier.show(Card(self.line("creatine") or "Creatine time", "Today's dose with a glass of water."))
         else:
             self.notifier.show(Card(self.line("bedtime") or "Bedtime soon", "Muscle grows while you sleep."))
 

@@ -24,6 +24,7 @@ CHOSEN_STEP = 2
 TIMEZONE = "Africa/Tunis"
 MORNING_UTC = datetime.datetime(2026, 11, 18, 10, 0, tzinfo=datetime.timezone.utc)
 NO_CHECKS = {"pause_files": [], "check_microphone": False, "check_screen_share": False}
+NO_CREATINE = {"creatine": "off"}
 LONG_STREAK_DAYS = 12
 NO_WRITES = 0
 MEETING_LENGTH = datetime.timedelta(minutes=MEETING_PAUSE_MINUTES)
@@ -54,7 +55,7 @@ class CloudTests(unittest.TestCase):
     def sync_report(self, cursor=None):
         pack = default_pack_raw()
 
-        return {"config": config_with(conditions=NO_CHECKS), "pack": pack, "pack_digest": pack_digest(pack),
+        return {"config": config_with(conditions=NO_CHECKS, nudges=NO_CREATINE), "pack": pack, "pack_digest": pack_digest(pack),
                 "timezone": TIMEZONE, "cursor": cursor}
 
     def sync(self, cursor=None):
