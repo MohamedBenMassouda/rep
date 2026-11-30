@@ -343,6 +343,13 @@ class CloudTests(unittest.TestCase):
         self.assertIn("resumed", self.replies(self.send("/resume")))
         self.assertNotEqual(self.brain().tick()["text"], "nothing due")
 
+    def test_a_config_from_an_older_desktop_gets_the_newer_settings_filled_in(self):
+        report = self.sync_report()
+        del report["config"]["nudges"]["creatine"]
+        self.brain().desktop(DESKTOP_SYNC, {"report": report})
+
+        self.assertEqual(self.brain().tick()["text"], "nudge")
+
     def test_a_pause_longer_than_a_day_is_refused(self):
         self.sync()
         paused_before = self.brain().store.load_state()["paused_until"]
