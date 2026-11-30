@@ -33,7 +33,7 @@ TERMINALS = ("kitty", "foot", "alacritty", "wezterm", "gnome-terminal", "konsole
 EXIT_PROBLEM = 1
 
 
-SYNCED_COMMANDS = ("tick", "now", "answer", "rate", "pause", "session", "summary", "dismiss", "test", "today",
+SYNCED_COMMANDS = ("tick", "now", "answer", "rate", "pause", "stop", "resume", "session", "summary", "dismiss", "test", "today",
                    "stats", "routine", "export", "import", "sync-upload")
 
 
@@ -238,6 +238,8 @@ def parser():
     rate.add_argument("done", type=int, nargs="?", help="reps (or seconds) you actually did")
     pause = commands.add_parser("pause", help="no challenges for a while (0 resumes)")
     pause.add_argument("minutes", type=int, nargs="?", default=MEETING_PAUSE_MINUTES)
+    commands.add_parser("stop", help="no challenges or nudges until you resume")
+    commands.add_parser("resume", help="start sending challenges again")
     session = commands.add_parser("session", help="log a training session today")
     setattr(session.add_argument("kind"), COMPLETION_COMMAND, ("routine", "--names"))
     routine = commands.add_parser("routine", help="your training days and the muscles each one trains")
@@ -298,6 +300,10 @@ def dispatch(paths, arguments):
         print(build_app(paths).log_session(arguments.kind))
     elif command == "pause":
         print(build_app(paths).pause(arguments.minutes))
+    elif command == "stop":
+        print(build_app(paths).stop())
+    elif command == "resume":
+        print(build_app(paths).resume())
     elif command == "test":
         run_test(build_app(paths))
     elif command == "test-window":

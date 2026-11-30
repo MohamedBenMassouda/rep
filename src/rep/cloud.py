@@ -39,6 +39,8 @@ COMMAND_NOW = "now"
 COMMAND_SUMMARY = "summary"
 COMMAND_DISMISS = "dismiss"
 COMMAND_PAUSE = "pause"
+COMMAND_STOP = "stop"
+COMMAND_RESUME = "resume"
 COMMAND_APPLY_TEST = "apply-test"
 TELEGRAM_NOW = "/now"
 TELEGRAM_SESSION = "/session"
@@ -48,11 +50,14 @@ TELEGRAM_ROUTINE = "/routine"
 TELEGRAM_SUMMARY = "/summary"
 TELEGRAM_TEST = "/test"
 TELEGRAM_PAUSE = "/pause"
+TELEGRAM_STOP = "/stop"
+TELEGRAM_RESUME = "/resume"
 TELEGRAM_SKIP = "/skip"
 TELEGRAM_CANCEL = "/cancel"
 TELEGRAM_HELP_COMMANDS = ("/help", "/start")
 TELEGRAM_BOT_SUFFIX = "@"
 TELEGRAM_COMMAND_PREFIX = "/"
+TELEGRAM_TRAINING_SWITCHES = {TELEGRAM_STOP: COMMAND_STOP, TELEGRAM_RESUME: COMMAND_RESUME}
 DESKTOP_SYNC = "sync"
 DESKTOP_COMMAND = "command"
 DESKTOP_EXPORT = "export"
@@ -87,6 +92,7 @@ TELEGRAM_HELP = "\n".join((
     "/summary: today's summary",
     "/test: the max test, one question at a time (/skip, /cancel)",
     f"/pause: no challenges for {MEETING_PAUSE_MINUTES} minutes (or /pause 90; /pause 0 resumes)",
+    "/stop: no challenges or nudges until /resume",
     "",
     "Export and import stay on your desktop: rep export, rep import.",
 ))
@@ -294,6 +300,10 @@ class Brain:
             text = STATUS_SHOWN
         elif name == COMMAND_PAUSE and len(arguments) == SINGLE_VALUE_ARGUMENT_COUNT and arguments[1].isdigit():
             text = app.pause(int(arguments[1]))
+        elif name == COMMAND_STOP:
+            text = app.stop()
+        elif name == COMMAND_RESUME:
+            text = app.resume()
         elif name == COMMAND_DISMISS:
             text = STATUS_DISMISSED
         elif name == COMMAND_APPLY_TEST and len(arguments) == SINGLE_VALUE_ARGUMENT_COUNT:
@@ -462,6 +472,11 @@ class Brain:
         if command == TELEGRAM_PAUSE:
             minutes = argument.strip() or str(MEETING_PAUSE_MINUTES)
             outcome = self.command([COMMAND_PAUSE, minutes])
+
+            return self.reply(outcome["text"], outcome["text"])
+
+        if command in TELEGRAM_TRAINING_SWITCHES:
+            outcome = self.command([TELEGRAM_TRAINING_SWITCHES[command]])
 
             return self.reply(outcome["text"], outcome["text"])
 

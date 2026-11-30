@@ -44,6 +44,7 @@ and a notification daemon that supports actions (dunst, mako, swaync, GNOME, KDE
 |---|---|
 | `rep now` | a challenge right now |
 | `rep pause [MINUTES]` | nothing for 60 minutes (or MINUTES, up to a day); `rep pause 0` resumes |
+| `rep stop` / `rep resume` | no challenges, nudges or summaries until you resume |
 | `rep session DAY` | log one of your training days today (`upper`, `legs`, `full` without a routine) |
 | `rep routine [--names]` | your training days, their muscles and what they count as |
 | `rep stats [--history]` | targets, ladders, weekly caps; `--history` adds progress charts and compares max tests |
@@ -137,7 +138,7 @@ In Telegram, tap the buttons as usual. While a set waits for its rating, send th
 number before tapping how it felt. The bot also takes `/now` (a challenge right away), `/session`
 (log a training day from buttons, or `/session chest-day`), `/today`, `/stats`, `/routine`,
 `/summary`, `/test` (the max test, one question at a time; `/skip` and `/cancel` work during it),
-`/pause` (nothing for 60 minutes, `/pause 90` for longer, `/pause 0` to resume) and `/help`. Export and import stay on the desktop.
+`/pause` (nothing for 60 minutes, `/pause 90` for longer, `/pause 0` to resume), `/stop` and `/resume` (no cards at all until you resume) and `/help`. Export and import stay on the desktop.
 
 You need [uv](https://docs.astral.sh/uv/), Node.js, `rsync` and a free Cloudflare account.
 
@@ -181,6 +182,8 @@ You need [uv](https://docs.astral.sh/uv/), Node.js, `rsync` and a free Cloudflar
      {"command": "summary", "description": "today's summary"},
      {"command": "test", "description": "the max test, one question at a time"},
      {"command": "pause", "description": "no challenges for an hour (or /pause 90)"},
+     {"command": "stop", "description": "no challenges until /resume"},
+     {"command": "resume", "description": "start challenges again"},
      {"command": "help", "description": "what the bot can do"}]}'
    ```
 6. On your desktop, add to `~/.config/rep/config.toml`:

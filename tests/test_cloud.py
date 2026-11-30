@@ -28,6 +28,7 @@ LONG_STREAK_DAYS = 12
 NO_WRITES = 0
 MEETING_LENGTH = datetime.timedelta(minutes=MEETING_PAUSE_MINUTES)
 TOO_LONG_PAUSE_MINUTES = 100000
+STOPPED_DAYS = 5
 
 
 def telegram_calls(outcome, method):
@@ -328,6 +329,17 @@ class CloudTests(unittest.TestCase):
         self.assertEqual(self.brain().tick()["text"], "nothing due")
 
         self.moment += datetime.timedelta(minutes=1)
+        self.assertNotEqual(self.brain().tick()["text"], "nothing due")
+
+    def test_stop_in_telegram_holds_every_card_back_until_resume(self):
+        self.sync()
+
+        self.assertIn("stopped", self.replies(self.send("/stop")))
+
+        self.moment += datetime.timedelta(days=STOPPED_DAYS)
+        self.assertEqual(self.brain().tick()["text"], "nothing due")
+
+        self.assertIn("resumed", self.replies(self.send("/resume")))
         self.assertNotEqual(self.brain().tick()["text"], "nothing due")
 
     def test_a_pause_longer_than_a_day_is_refused(self):
