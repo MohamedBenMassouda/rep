@@ -9,6 +9,7 @@ from rep.app import ANSWERS, MEETING_PAUSE_MINUTES, STAGE_RATE, App
 from rep.catalog import parse_pack
 from rep.notifiers import Card, OutboxNotifier, card_to_dict
 from rep.charts import phone_stats_text
+from rep.config import DEFAULTS, merge
 from rep.maxtest import (QUESTION_RESULT, TEST_INSTRUCTIONS, result_question, skill_options, skill_question, skill_step,
                          test_questions)
 from rep.notifiers.telegram import (CALLBACK_SEPARATOR, PHONE_COMMANDS, TEST_CALLBACKS, TEST_START, acknowledge,
@@ -41,6 +42,7 @@ COMMAND_DISMISS = "dismiss"
 COMMAND_PAUSE = "pause"
 COMMAND_STOP = "stop"
 COMMAND_RESUME = "resume"
+COMMAND_AWAY = "away"
 COMMAND_APPLY_TEST = "apply-test"
 TELEGRAM_NOW = "/now"
 TELEGRAM_SESSION = "/session"
@@ -52,6 +54,7 @@ TELEGRAM_TEST = "/test"
 TELEGRAM_PAUSE = "/pause"
 TELEGRAM_STOP = "/stop"
 TELEGRAM_RESUME = "/resume"
+TELEGRAM_AWAY = "/away"
 TELEGRAM_SKIP = "/skip"
 TELEGRAM_CANCEL = "/cancel"
 TELEGRAM_HELP_COMMANDS = ("/help", "/start")
@@ -73,6 +76,8 @@ STATUS_DUPLICATE = "duplicate update"
 STATUS_ANSWERED = "answered"
 STATUS_TESTING = "max test in progress"
 ANSWER_ARGUMENT_COUNT = 3
+AWAY_ARGUMENT_COUNT = 3
+BARE_COMMAND_ARGUMENT_COUNT = 1
 SINGLE_VALUE_ARGUMENT_COUNT = 2
 NO_LINE_COMMAND = ""
 REQUIRED_EVENT_FIELDS = {"id", "type", "day"}
@@ -93,6 +98,7 @@ TELEGRAM_HELP = "\n".join((
     "/test: the max test, one question at a time (/skip, /cancel)",
     f"/pause: no challenges for {MEETING_PAUSE_MINUTES} minutes (or /pause 90; /pause 0 resumes)",
     "/stop: no challenges or nudges until /resume",
+    "/away: your away days; /away tomorrow 14 stops challenges at 14:00 that day (/away friday home undoes it)",
     "",
     "Export and import stay on your desktop: rep export, rep import.",
 ))
@@ -241,7 +247,7 @@ class Brain:
         return STATUS_TESTING if self.test_session() else None
 
     def build_app(self):
-        config = self.store.setting(SETTING_CONFIG)
+        config = merge(DEFAULTS, self.store.setting(SETTING_CONFIG))
         config["display"]["line_command"] = NO_LINE_COMMAND
         self.store.history_start = (self.local_now().date() - datetime.timedelta(days=RECENT_HISTORY_DAYS)).isoformat()
 
@@ -304,6 +310,10 @@ class Brain:
             text = app.stop()
         elif name == COMMAND_RESUME:
             text = app.resume()
+        elif name == COMMAND_AWAY and len(arguments) == AWAY_ARGUMENT_COUNT:
+            text = app.away(arguments[1], arguments[2])
+        elif name == COMMAND_AWAY and len(arguments) == BARE_COMMAND_ARGUMENT_COUNT:
+            text = app.away_plan()
         elif name == COMMAND_DISMISS:
             text = STATUS_DISMISSED
         elif name == COMMAND_APPLY_TEST and len(arguments) == SINGLE_VALUE_ARGUMENT_COUNT:
@@ -477,6 +487,11 @@ class Brain:
 
         if command in TELEGRAM_TRAINING_SWITCHES:
             outcome = self.command([TELEGRAM_TRAINING_SWITCHES[command]])
+
+            return self.reply(outcome["text"], outcome["text"])
+
+        if command == TELEGRAM_AWAY:
+            outcome = self.command([COMMAND_AWAY] + argument.split())
 
             return self.reply(outcome["text"], outcome["text"])
 
