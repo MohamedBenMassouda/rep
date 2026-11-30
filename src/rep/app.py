@@ -1,5 +1,6 @@
 import datetime
 import secrets
+import sys
 
 from rep.catalog import SKILL_GROUP, format_amount, skill_progress
 from rep.conditions import busy_reason
@@ -30,6 +31,8 @@ MEETING_PAUSE_MINUTES = 60
 MAXIMUM_PAUSE_MINUTES = 24 * 60
 PAUSE_MINUTES_RANGE = range(MAXIMUM_PAUSE_MINUTES + 1)
 PAUSE_TIME_FORMAT = "%H:%M"
+STOPPED_UNTIL = sys.float_info.max
+NOT_PAUSED = 0
 GLYPH_ARROW_UP = 0xF0737
 GLYPH_FIRE = 0xF0238
 GLYPH_TROPHY = 0xF0538
@@ -218,6 +221,18 @@ class App:
         self.save()
 
         return f"Paused until {resume_at.strftime(PAUSE_TIME_FORMAT)}."
+
+    def stop(self):
+        self.state["paused_until"] = STOPPED_UNTIL
+        self.save()
+
+        return "Training stopped: nothing is sent until you resume."
+
+    def resume(self):
+        self.state["paused_until"] = NOT_PAUSED
+        self.save()
+
+        return "Training resumed."
 
     def rate(self, token, rating, done=None):
         pending = self.matching_pending(token, STAGE_RATE)
