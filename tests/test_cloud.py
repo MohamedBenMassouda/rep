@@ -351,6 +351,14 @@ class CloudTests(unittest.TestCase):
         self.assertEqual(self.brain().store.load_state()["away_days"], {"2026-11-19": 14})
         self.assertIn("Out on", self.replies(self.send("/away")))
 
+    def test_a_config_from_an_older_desktop_gets_the_newer_settings_filled_in(self):
+        report = self.sync_report()
+        del report["config"]["nudges"]["creatine"]
+        del report["config"]["schedule"]["away"]
+        self.brain().desktop(DESKTOP_SYNC, {"report": report})
+
+        self.assertEqual(self.brain().tick()["text"], "nudge")
+
     def test_a_pause_longer_than_a_day_is_refused(self):
         self.sync()
         paused_before = self.brain().store.load_state()["paused_until"]

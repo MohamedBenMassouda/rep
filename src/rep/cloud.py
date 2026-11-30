@@ -9,6 +9,7 @@ from rep.app import ANSWERS, MEETING_PAUSE_MINUTES, STAGE_RATE, App
 from rep.catalog import parse_pack
 from rep.notifiers import Card, OutboxNotifier, card_to_dict
 from rep.charts import phone_stats_text
+from rep.config import DEFAULTS, merge
 from rep.maxtest import (QUESTION_RESULT, TEST_INSTRUCTIONS, result_question, skill_options, skill_question, skill_step,
                          test_questions)
 from rep.notifiers.telegram import (CALLBACK_SEPARATOR, PHONE_COMMANDS, TEST_CALLBACKS, TEST_START, acknowledge,
@@ -246,7 +247,7 @@ class Brain:
         return STATUS_TESTING if self.test_session() else None
 
     def build_app(self):
-        config = self.store.setting(SETTING_CONFIG)
+        config = merge(DEFAULTS, self.store.setting(SETTING_CONFIG))
         config["display"]["line_command"] = NO_LINE_COMMAND
         self.store.history_start = (self.local_now().date() - datetime.timedelta(days=RECENT_HISTORY_DAYS)).isoformat()
 
