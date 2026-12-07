@@ -111,7 +111,7 @@ per muscle against those groups' weekly caps and skips them for that day's chall
 | `[profile]` | `body_weight_kg`, `level` (beginner / intermediate / advanced), `skills` |
 | `[schedule]` | `start_hour`, `end_hour`, `away` (weekdays you're out and the hour challenges stop, e.g. `{ tuesday = 14 }`), gap between challenges, `snooze_minutes`, `reminder_minutes` |
 | `[training]` | `routine`, `sets_per_muscle`, `weekly_caps`, `session_allowances` (used when there is no routine), skill share on training / rest days, boss settings, `streak_minimum`, `retest_days`, `pack_file` |
-| `[nudges]` | `creatine`, `protein`, `bedtime`, `summary` times (`HH:MM` or `off`) |
+| `[nudges]` | `creatine`, `protein`, `bedtime`, `summary` times (`HH:MM` or `off`); `creatine_since` (`YYYY-MM-DD`) adds "Day N on creatine" to the reminder |
 | `[display]` | `notifier` (auto / quickshell / desktop / terminal), `quickshell_kind`, `line_command` |
 | `[conditions]` | `pause_files`, `check_microphone`, `check_screen_share` |
 | `[sync]` | `url` and `token` of your cloud Worker; empty keeps everything on this computer |

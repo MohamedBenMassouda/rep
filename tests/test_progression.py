@@ -1,8 +1,9 @@
 import datetime
 import unittest
 
-from rep.progression import (KIND_BOSS, KIND_HARD, KIND_SKILL, RATING_EASY, RATING_FAILURE, RATING_STEADY,
-                             apply_rating, cap_usage, choose_challenge, current_exercise, streak_days, target_of)
+from rep.progression import (FIRST_DAY_NUMBER, KIND_BOSS, KIND_HARD, KIND_SKILL, NOT_STARTED, RATING_EASY,
+                             RATING_FAILURE, RATING_STEADY, apply_rating, cap_usage, choose_challenge, current_exercise,
+                             days_on_supplement, streak_days, target_of)
 from rep.store import EVENT_SESSION, EVENT_SET
 from tests.helpers import ADVANCED_SCALE, FIXED_NOW, config_with, default_pack, event_at, fresh_state, seeded_random
 
@@ -13,6 +14,8 @@ REPS_DONE_BELOW_TARGET = 6
 RATING_SEQUENCE = (RATING_STEADY, RATING_STEADY, RATING_FAILURE, RATING_STEADY, RATING_STEADY, RATING_STEADY,
                    RATING_EASY, RATING_EASY, RATING_EASY, RATING_EASY)
 CHOICES_TO_SAMPLE = 60
+DAYS_AGO = 7
+ONE_DAY = datetime.timedelta(days=1)
 
 
 class RatingTests(unittest.TestCase):
@@ -143,6 +146,22 @@ class ChoiceTests(unittest.TestCase):
         kinds = {self.choose([boss], now=afternoon).kind for _ in range(CHOICES_TO_SAMPLE)}
 
         self.assertNotIn(KIND_BOSS, kinds)
+
+
+class SupplementDayTests(unittest.TestCase):
+    def test_the_start_day_counts_as_day_one_and_each_day_after_adds_one(self):
+        today = FIXED_NOW.date()
+        week_ago = (today - datetime.timedelta(days=DAYS_AGO)).isoformat()
+
+        self.assertEqual(days_on_supplement(today.isoformat(), today), FIRST_DAY_NUMBER)
+        self.assertEqual(days_on_supplement(week_ago, today), DAYS_AGO + FIRST_DAY_NUMBER)
+
+    def test_no_start_date_a_bad_one_or_a_future_one_shows_no_day(self):
+        today = FIXED_NOW.date()
+        tomorrow = (today + ONE_DAY).isoformat()
+
+        for start_text in ("", "soon", tomorrow):
+            self.assertEqual(days_on_supplement(start_text, today), NOT_STARTED)
 
 
 class StreakTests(unittest.TestCase):

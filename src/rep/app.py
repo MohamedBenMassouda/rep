@@ -8,8 +8,8 @@ from rep.conditions import busy_reason
 from rep.config import level_scale, protein_range_grams
 from rep.lines import line_for
 from rep.notifiers import Button, Card
-from rep.progression import (KIND_BOSS, KIND_HARD, KIND_SKILL, RATING_EASY, RATING_FAILURE, RATING_STEADY,
-                             apply_rating, cap_usage, choose_challenge, streak_from_counts, target_of)
+from rep.progression import (KIND_BOSS, KIND_HARD, KIND_SKILL, NOT_STARTED, RATING_EASY, RATING_FAILURE, RATING_STEADY,
+                             apply_rating, cap_usage, choose_challenge, days_on_supplement, streak_from_counts, target_of)
 from rep.routine import describe_sessions, session_allowances
 from rep.scheduler import (ACTION_CHALLENGE, ACTION_NUDGE, ACTION_REMIND, ACTION_RETEST, ACTION_SCHEDULE_FIRST,
                            ACTION_SUMMARY, STAMP_RETEST, STAMP_SUMMARY, decide)
@@ -368,9 +368,18 @@ class App:
             low, high = protein_range_grams(self.config)
             self.notifier.show(Card(self.line("protein") or "Protein check", f"Target today: about {low}-{high} g."))
         elif kind == "creatine":
-            self.notifier.show(Card(self.line("creatine") or "Creatine time", "Today's dose with a glass of water."))
+            self.notifier.show(Card(self.line("creatine") or "Creatine time", self.creatine_text()))
         else:
             self.notifier.show(Card(self.line("bedtime") or "Bedtime soon", "Muscle grows while you sleep."))
+
+    def creatine_text(self):
+        dose = "Today's dose with a glass of water."
+        day = days_on_supplement(self.config["nudges"]["creatine_since"], self.clock().date())
+
+        if day == NOT_STARTED:
+            return dose
+
+        return f"Day {day} on creatine. {dose}"
 
     def show_retest(self):
         buttons = (Button("Run test", GLYPH_TROPHY, ("test-window",)), Button("Not today", GLYPH_CLOSE, ("dismiss",)))

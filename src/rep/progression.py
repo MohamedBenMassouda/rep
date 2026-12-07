@@ -14,6 +14,8 @@ KIND_HARD = "hard"
 KIND_SKILL = "skill"
 KIND_BOSS = "boss"
 DAYS_IN_WEEK = 7
+FIRST_DAY_NUMBER = 1
+NOT_STARTED = 0
 
 
 @dataclass(frozen=True)
@@ -22,6 +24,18 @@ class Challenge:
     group: str
     ladder_identifier: str
     exercise_identifier: str
+
+
+def days_on_supplement(start_text, today):
+    try:
+        start = datetime.date.fromisoformat(start_text)
+    except ValueError:
+        return NOT_STARTED
+
+    if start > today:
+        return NOT_STARTED
+
+    return (today - start).days + FIRST_DAY_NUMBER
 
 
 def start_target(exercise, scale):
