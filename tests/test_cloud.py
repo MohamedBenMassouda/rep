@@ -8,7 +8,7 @@ from rep.cloud import (AI_NOT_SET_UP, DESKTOP_COMMAND, DESKTOP_SYNC, MAXIMUM_TES
 from rep.notifiers.telegram import METHOD_CLEAR_BUTTONS, METHOD_SEND
 from rep.progression import RATING_STEADY
 from rep.notifiers.telegram import MESSAGE_LIMIT, TEST_START, split_message
-from rep.store import EVENT_SESSION, EVENT_SET, EVENT_SKIP, EVENT_TEST, new_event
+from rep.store import EVENT_CREATINE, EVENT_SESSION, EVENT_SET, EVENT_SKIP, EVENT_TEST, new_event
 from rep.sync import pack_digest
 from rep.config import DEFAULTS
 from tests.helpers import config_with, default_pack_raw, model_json, model_response, seeded_random, sqlite_execute
@@ -34,6 +34,8 @@ STOPPED_DAYS = 5
 MODEL_SETTINGS = {"url": "https://models.example/v1", "model": "some-model", "key_file": ""}
 REPS_WRITTEN = 11
 REST_DAYS = 3
+CREATINE = "creatine"
+NUDGE_STATUS = "nudge"
 
 
 def telegram_calls(outcome, method):
@@ -536,6 +538,31 @@ class CloudTests(unittest.TestCase):
 
         self.assertEqual(first["added"], len(backup["events"]))
         self.assertEqual(second["added"], 0)
+
+
+    def test_the_creatine_card_keeps_a_waiting_challenge_card_and_its_buttons_on_the_phone(self):
+        self.sync()
+        self.brain().remember_message(TAPPED_MESSAGE)
+        app = self.brain().build_app()
+
+        app.show_nudge(CREATINE)
+        outcome = self.brain().finish(app, NUDGE_STATUS)
+
+        self.assertEqual(telegram_calls(outcome, METHOD_CLEAR_BUTTONS), [])
+        self.assertFalse(telegram_calls(outcome, METHOD_SEND)[0]["remember"])
+
+    def test_taken_tapped_on_the_phone_logs_the_day_once_and_counts_older_days(self):
+        self.sync()
+        today = self.brain().local_now().date()
+
+        for days_ago in range(LONG_STREAK_DAYS):
+            self.command("taken", (today - datetime.timedelta(days=days_ago)).isoformat())
+
+        self.tap(f"taken {today.isoformat()}")
+
+        creatine = [event for event in self.brain().export()["events"] if event["type"] == EVENT_CREATINE]
+        self.assertEqual(len(creatine), LONG_STREAK_DAYS)
+        self.assertEqual(self.brain().build_app().creatine_streak(today), LONG_STREAK_DAYS)
 
 
 if __name__ == "__main__":

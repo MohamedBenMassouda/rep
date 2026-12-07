@@ -14,7 +14,7 @@ from rep.routine import describe_sessions, session_allowances
 from rep.scheduler import (ACTION_CHALLENGE, ACTION_NUDGE, ACTION_REMIND, ACTION_RETEST, ACTION_SCHEDULE_FIRST,
                            ACTION_SUMMARY, STAMP_RETEST, STAMP_SUMMARY, decide)
 from rep.maxtest import apply_results
-from rep.store import EVENT_SESSION, EVENT_SET, EVENT_SKIP, EVENT_TEST, EventLog, new_event
+from rep.store import EVENT_CREATINE, EVENT_SESSION, EVENT_SET, EVENT_SKIP, EVENT_TEST, EventLog, new_event
 
 SECONDS_PER_MINUTE = 60
 TOKEN_BYTES = 4
@@ -46,6 +46,9 @@ RATING_LABELS = {
     KIND_BOSS: (("Beat my best", RATING_EASY), ("Matched it", RATING_STEADY), ("Below", RATING_FAILURE)),
 }
 RATING_GLYPHS = (GLYPH_ARROW_UP, GLYPH_CHECK, GLYPH_FIRE)
+COMMAND_TAKEN = "taken"
+CREATINE_DOSES_PER_DAY = 1
+STATUS_ALREADY_TAKEN = "already logged"
 
 
 class App:
@@ -68,7 +71,10 @@ class App:
         return event
 
     def streak(self, today):
-        return streak_from_counts(self.store.completed_counts(), today, self.config["training"]["streak_minimum"])
+        return streak_from_counts(self.store.day_counts(EVENT_SET), today, self.config["training"]["streak_minimum"])
+
+    def creatine_streak(self, today):
+        return streak_from_counts(self.store.day_counts(EVENT_CREATINE), today, CREATINE_DOSES_PER_DAY)
 
     def amount(self, exercise_identifier):
         exercise = self.pack.exercises[exercise_identifier]
@@ -368,18 +374,45 @@ class App:
             low, high = protein_range_grams(self.config)
             self.notifier.show(Card(self.line("protein") or "Protein check", f"Target today: about {low}-{high} g."))
         elif kind == "creatine":
-            self.notifier.show(Card(self.line("creatine") or "Creatine time", self.creatine_text()))
+            today = self.clock().date().isoformat()
+            buttons = (Button("Taken", GLYPH_CHECK, (COMMAND_TAKEN, today)),)
+            self.notifier.show(Card(self.line("creatine") or "Creatine time", self.creatine_text(), False, buttons))
         else:
             self.notifier.show(Card(self.line("bedtime") or "Bedtime soon", "Muscle grows while you sleep."))
 
     def creatine_text(self):
-        dose = "Today's dose with a glass of water."
-        day = days_on_supplement(self.config["nudges"]["creatine_since"], self.clock().date())
+        today = self.clock().date()
+        dose = f"Streak {self.creatine_streak(today)} d. Today's dose with a glass of water."
+        day = days_on_supplement(self.config["nudges"]["creatine_since"], today)
 
         if day == NOT_STARTED:
             return dose
 
-        return f"Day {day} on creatine. {dose}"
+        return f"Day {day} on creatine · {dose}"
+
+    def take_creatine(self, day_text=None):
+        today = self.clock().date()
+        day_text = day_text or today.isoformat()
+
+        try:
+            taken_day = datetime.date.fromisoformat(day_text)
+        except ValueError:
+            return f"ignored: {day_text!r} isn't a YYYY-MM-DD day"
+
+        if taken_day > today:
+            return f"ignored: {day_text} hasn't happened yet"
+
+        day_text = taken_day.isoformat()
+        event_identifier = f"{EVENT_CREATINE}-{day_text}"
+
+        if any(event["id"] == event_identifier for event in self.events):
+            return STATUS_ALREADY_TAKEN
+
+        self.record(EVENT_CREATINE, id=event_identifier, day=day_text)
+        streak = self.creatine_streak(today)
+        self.notifier.show(Card("Creatine logged", f"Streak {streak} d."))
+
+        return f"logged · creatine streak {streak} d"
 
     def show_retest(self):
         buttons = (Button("Run test", GLYPH_TROPHY, ("test-window",)), Button("Not today", GLYPH_CLOSE, ("dismiss",)))

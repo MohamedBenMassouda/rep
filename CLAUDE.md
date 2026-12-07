@@ -159,9 +159,11 @@ its state transition runs again from the top:
   `best`, `pending` and every event. Renaming one in a pack orphans its history; migrate the
   state and events in the same change.
 - **The button argv is an interface.** Notifiers run `rep answer <token> done|skip|later`,
-  `rep rate <token> 3|1|0 [reps done]`, `rep pause <minutes>`, `rep rest <group> <days>`, `rep test-window` and `rep dismiss`. The desktop notifier re-enters
+  `rep rate <token> 3|1|0 [reps done]`, `rep pause <minutes>`, `rep rest <group> <days>`, `rep taken <day>`, `rep test-window` and `rep dismiss`. The desktop notifier re-enters
   through the hidden `rep await-notification <json>`. Telegram carries the same arguments joined by
   spaces as `callback_data` (64 bytes at most); the phone only offers `PHONE_COMMANDS`.
+  A card whose phone buttons are all `LASTING_COMMANDS` (the creatine card's `taken`) keeps its own
+  buttons and never clears the open challenge message.
 - **Reps typed in Telegram** wait in `pending["typed"]` until the rating; `App.rate()` uses them when
   the button carries no reps.
 - **Telegram commands** (`/now`, `/session`, `/today`, `/stats`, `/routine`, `/summary`, `/test`, `/pause`, `/away`,
@@ -186,7 +188,8 @@ its state transition runs again from the top:
   (`routine.session_allowances()`), so everything downstream reads one table.
 - **Line kinds** passed to `line_command` and looked up in packs: `challenge`, `done`,
   `level_up`, `boss`, `creatine`, `protein`, `bedtime`.
-- **Event types:** `set`, `skip`, `session`, `test`. Counting code filters on `type`.
+- **Event types:** `set`, `skip`, `session`, `test`, `creatine`. Counting code filters on `type`. A `creatine`
+  event's id is `creatine-<day>`, so a day is logged once; its streak is `App.creatine_streak()`.
 - **`App` takes a store** (`FileStore`, `MemoryStore`, or the cloud's `SqlStore`) and a `busy_check`.
   `App.events` is a lazy `EventLog`: a tick with nothing due must not read the history. The last
   max-test day is kept in `state["last_test_day"]` for the same reason.
@@ -207,7 +210,7 @@ its state transition runs again from the top:
   only routes. Keep logic out of both: it belongs in `src/rep`, where it is tested.
 - **The cloud reads only the last `RECENT_HISTORY_DAYS` of events plus every `test` event.** The
   free plan allows 10 ms of CPU per run. Anything the cloud needs from older history goes through
-  a store query (the streak uses `completed_counts()`, a `GROUP BY day`), never a full load.
+  a store query (the streaks use `day_counts(event_type)`, a `GROUP BY day`), never a full load.
 - `SqlStore` caches settings in memory, skips writes of unchanged values, and the Durable Object
   keeps one store for its lifetime (it is the only writer). Every query in it uses an index or
   the primary key: check `EXPLAIN QUERY PLAN` when adding one. A desktop command carries its sync

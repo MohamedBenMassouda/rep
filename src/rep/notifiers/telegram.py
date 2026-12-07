@@ -6,7 +6,9 @@ API_ROOT = "https://api.telegram.org/bot"
 CALLBACK_SEPARATOR = " "
 TEST_START = "test-start"
 TEST_STEP = "test-step"
-PHONE_COMMANDS = ("answer", "rate", "dismiss", "session", "pause", "rest")
+TAKEN_COMMAND = "taken"
+PHONE_COMMANDS = ("answer", "rate", "dismiss", "session", "pause", "rest", TAKEN_COMMAND)
+LASTING_COMMANDS = (TAKEN_COMMAND,)
 PHONE_REPLACEMENTS = {"test-window": ("Start here", (TEST_START,))}
 TEST_CALLBACKS = (TEST_START, TEST_STEP)
 MESSAGE_LIMIT = 4096
@@ -47,6 +49,10 @@ def phone_buttons(card):
     return [phone_button(button) for button in card.buttons if phone_button(button)]
 
 
+def replaces_open_message(card):
+    return any(button.arguments[0] not in LASTING_COMMANDS for button in phone_buttons(card))
+
+
 def card_text(card):
     lines = [card.title, card.body]
 
@@ -64,7 +70,7 @@ def send_card(chat_id, card):
         payload["reply_markup"] = {"inline_keyboard": [[{"text": button.label, "callback_data": callback_data(button)}
                                                         for button in buttons]]}
 
-    return {"method": METHOD_SEND, "payload": payload, "remember": bool(buttons)}
+    return {"method": METHOD_SEND, "payload": payload, "remember": replaces_open_message(card)}
 
 
 def send_text(chat_id, text):

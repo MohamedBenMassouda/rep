@@ -9,6 +9,7 @@ EVENT_SET = "set"
 EVENT_SKIP = "skip"
 EVENT_SESSION = "session"
 EVENT_TEST = "test"
+EVENT_CREATINE = "creatine"
 
 
 def empty_state():
@@ -114,12 +115,12 @@ class EventLog(Sequence):
             self.loaded.append(event)
 
 
-def completed_counts(events):
+def day_counts(events, event_type):
     counts = {}
 
     for event in events:
 
-        if event["type"] == EVENT_SET:
+        if event["type"] == event_type:
             counts[event["day"]] = counts.get(event["day"], 0) + 1
 
     return counts
@@ -129,8 +130,8 @@ class FileStore:
     def __init__(self, paths):
         self.paths = paths
 
-    def completed_counts(self):
-        return completed_counts(self.load_events())
+    def day_counts(self, event_type):
+        return day_counts(self.load_events(), event_type)
 
     def load_state(self):
         return load_state(self.paths)
@@ -149,8 +150,8 @@ class MemoryStore:
     def __init__(self, state, events):
         self.state, self.events = state, list(events)
 
-    def completed_counts(self):
-        return completed_counts(self.events)
+    def day_counts(self, event_type):
+        return day_counts(self.events, event_type)
 
     def load_state(self):
         loaded = empty_state()

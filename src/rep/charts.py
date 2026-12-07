@@ -1,6 +1,7 @@
 from rep.catalog import format_amount
 from rep.maxtest import test_history
 from rep.progression import cap_usage, current_exercise, target_of
+from rep.scheduler import DISABLED_TIME
 from rep.store import EVENT_SET
 
 SPARK_BLOCKS = "▁▂▃▄▅▆▇█"
@@ -61,9 +62,16 @@ def ladder_row(app, ladder):
     return ladder, exercise.name, amount, next_step_text(app.pack, ladder, exercise_identifier)
 
 
+def creatine_lines(app):
+    if app.config["nudges"]["creatine"] == DISABLED_TIME:
+        return []
+
+    return [f"Creatine streak {app.creatine_streak(app.clock().date())} days"]
+
+
 def stats_text(app, with_history=False):
     streak = app.streak(app.clock().date())
-    lines = [f"{BOLD}Streak {streak} days · week: {week_text(app)}{RESET}", ""]
+    lines = [f"{BOLD}Streak {streak} days · week: {week_text(app)}{RESET}"] + creatine_lines(app) + [""]
 
     for title, rows in ladder_sections(app):
         lines.append(f"{BLUE}{title}{RESET}")
@@ -82,7 +90,7 @@ def stats_text(app, with_history=False):
 
 
 def phone_stats_text(app):
-    lines = [f"Streak {app.streak(app.clock().date())} days", f"Week: {week_text(app)}"]
+    lines = [f"Streak {app.streak(app.clock().date())} days"] + creatine_lines(app) + [f"Week: {week_text(app)}"]
 
     for title, rows in ladder_sections(app):
         lines += ["", title] + [f"• {name}: {amount}\n   {next_step}" for _, name, amount, next_step in rows]

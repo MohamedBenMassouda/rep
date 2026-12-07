@@ -2,7 +2,7 @@ import datetime
 from dataclasses import dataclass
 
 from rep.catalog import SKILL_GROUP
-from rep.store import EVENT_SESSION, EVENT_SET, completed_counts
+from rep.store import EVENT_SESSION, EVENT_SET, day_counts
 
 RATING_EASY = 3
 RATING_STEADY = 1
@@ -181,7 +181,7 @@ def choose_challenge(state, pack, training, profile_skills, events, now, chooser
 
 
 def streak_days(events, today, minimum):
-    return streak_from_counts(completed_counts(events), today, minimum)
+    return streak_from_counts(day_counts(events, EVENT_SET), today, minimum)
 
 
 def streak_from_counts(counts, today, minimum):

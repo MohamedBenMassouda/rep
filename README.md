@@ -55,6 +55,7 @@ and a notification daemon that supports actions (dunst, mako, swaync, GNOME, KDE
 | `rep rest GROUP DAYS` | leave a group (`push`, `pull`, `legs`, `core`, `skill`) out of the challenges for DAYS days; `0` brings it back |
 | `rep coach` | an AI review of your week and what to change (needs `[ai]`) |
 | `rep pack suggest "WISH" [--output FILE]` | the AI drafts new exercises and ladders (`"a ring dip ladder for push"`); checked, then written to FILE only if you ask |
+| `rep taken [DAY]` | log today's creatine (or an earlier `YYYY-MM-DD`); the creatine card's Taken button runs it |
 | `rep session DAY` | log one of your training days today (`upper`, `legs`, `full` without a routine) |
 | `rep routine [--names]` | your training days, their muscles and what they count as |
 | `rep stats [--history]` | targets, ladders, weekly caps; `--history` adds progress charts and compares max tests |
@@ -111,7 +112,7 @@ per muscle against those groups' weekly caps and skips them for that day's chall
 | `[profile]` | `body_weight_kg`, `level` (beginner / intermediate / advanced), `skills` |
 | `[schedule]` | `start_hour`, `end_hour`, `away` (weekdays you're out and the hour challenges stop, e.g. `{ tuesday = 14 }`), gap between challenges, `snooze_minutes`, `reminder_minutes` |
 | `[training]` | `routine`, `sets_per_muscle`, `weekly_caps`, `session_allowances` (used when there is no routine), skill share on training / rest days, boss settings, `streak_minimum`, `retest_days`, `pack_file` |
-| `[nudges]` | `creatine`, `protein`, `bedtime`, `summary` times (`HH:MM` or `off`); `creatine_since` (`YYYY-MM-DD`) adds "Day N on creatine" to the reminder |
+| `[nudges]` | `creatine`, `protein`, `bedtime`, `summary` times (`HH:MM` or `off`); `creatine_since` (`YYYY-MM-DD`) adds "Day N on creatine" to the reminder. The reminder and `rep stats` show the creatine streak: consecutive days logged as taken |
 | `[display]` | `notifier` (auto / quickshell / desktop / terminal), `quickshell_kind`, `line_command` |
 | `[conditions]` | `pause_files`, `check_microphone`, `check_screen_share` |
 | `[sync]` | `url` and `token` of your cloud Worker; empty keeps everything on this computer |

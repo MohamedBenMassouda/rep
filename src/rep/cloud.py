@@ -16,12 +16,12 @@ from rep.config import DEFAULTS, merge
 from rep.maxtest import (QUESTION_RESULT, TEST_INSTRUCTIONS, result_question, skill_options, skill_question, skill_step,
                          test_questions)
 from rep.notifiers.telegram import (CALLBACK_SEPARATOR, MESSAGE_LIMIT, ONE_PER_ROW, PHONE_COMMANDS, TEST_CALLBACKS,
-                                    TEST_START, acknowledge, callback_arguments, clear_buttons, phone_buttons, picker,
-                                    routine_text, send_card, send_long_text, send_text, session_picker, step_picker,
-                                    today_text)
+                                    TEST_START, acknowledge, callback_arguments, clear_buttons, picker,
+                                    replaces_open_message, routine_text, send_card, send_long_text, send_text,
+                                    session_picker, step_picker, today_text)
 from rep.routine import describe_sessions
 from rep.progression import RATINGS
-from rep.store import EVENT_SET, EVENT_TEST, empty_state
+from rep.store import EVENT_TEST, empty_state
 
 SETTING_STATE = "state"
 SETTING_CONFIG = "config"
@@ -49,6 +49,7 @@ COMMAND_RESUME = "resume"
 COMMAND_AWAY = "away"
 COMMAND_REST = "rest"
 COMMAND_APPLY_TEST = "apply-test"
+COMMAND_TAKEN = "taken"
 TELEGRAM_NOW = "/now"
 TELEGRAM_SESSION = "/session"
 TELEGRAM_TODAY = "/today"
@@ -193,8 +194,8 @@ class SqlStore:
     def all_events(self):
         return [json.loads(row["body"]) for row in self.execute("SELECT body FROM events ORDER BY time")]
 
-    def completed_counts(self):
-        rows = self.execute("SELECT day, COUNT(*) AS total FROM events WHERE type = ? GROUP BY day", EVENT_SET)
+    def day_counts(self, event_type):
+        rows = self.execute("SELECT day, COUNT(*) AS total FROM events WHERE type = ? GROUP BY day", event_type)
 
         return {row["day"]: row["total"] for row in rows}
 
@@ -284,7 +285,7 @@ class Brain:
             sequence = self.store.add_card(card, self.now_seconds())
             outcome["cards"].append({"sequence": sequence, "time": self.now_seconds(), "card": card_to_dict(card)})
 
-            if phone_buttons(card):
+            if replaces_open_message(card):
                 outcome["telegram"] += self.clear_open_message()
 
             if self.chat_id:
@@ -347,6 +348,8 @@ class Brain:
             text = app.away_plan()
         elif name == COMMAND_REST and len(arguments) == REST_ARGUMENT_COUNT and arguments[2].isdigit():
             text = app.rest(arguments[1], int(arguments[2]))
+        elif name == COMMAND_TAKEN and len(arguments) <= SINGLE_VALUE_ARGUMENT_COUNT:
+            text = app.take_creatine(arguments[1] if len(arguments) == SINGLE_VALUE_ARGUMENT_COUNT else None)
         elif name == COMMAND_DISMISS:
             text = STATUS_DISMISSED
         elif name == COMMAND_APPLY_TEST and len(arguments) == SINGLE_VALUE_ARGUMENT_COUNT:
