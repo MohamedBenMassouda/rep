@@ -1,12 +1,14 @@
+import datetime
 import tempfile
 import unittest
 from pathlib import Path
 
-from rep.app import ANSWER_DONE, ANSWER_LATER, ANSWER_SKIP, STAGE_RATE, App
+from rep.app import ANSWER_DONE, ANSWER_LATER, ANSWER_SKIP, COMMAND_TAKEN, STAGE_RATE, STATUS_ALREADY_TAKEN, App
 from rep.away import HOME
 from rep.paths import Paths
 from rep.progression import RATING_EASY, Challenge, KIND_HARD, target_of
-from rep.store import EVENT_SESSION, EVENT_SET, EVENT_SKIP, FileStore, load_events
+from rep.charts import phone_stats_text, stats_text
+from rep.store import EVENT_CREATINE, EVENT_SESSION, EVENT_SET, EVENT_SKIP, FileStore, load_events
 from tests.helpers import FIXED_NOW, config_with, default_pack, seeded_random
 
 NO_CHECKS = {"pause_files": [], "check_microphone": False, "check_screen_share": False}
@@ -15,6 +17,17 @@ REPS_DONE = 30
 REST_DAYS = 3
 AWAY_HOUR = "14"
 OLD_AWAY_DAY = "2026-11-01"
+TODAY = FIXED_NOW.date()
+ONE_DAY = datetime.timedelta(days=1)
+YESTERDAY = (TODAY - ONE_DAY).isoformat()
+TWO_DAYS_AGO = (TODAY - 2 * ONE_DAY).isoformat()
+TOMORROW = (TODAY + ONE_DAY).isoformat()
+UNREADABLE_DAY = "someday"
+CREATINE = "creatine"
+REMINDER_OFF = "off"
+ONE_DAY_STREAK = 1
+THREE_DAY_STREAK = 3
+ONE_DAY_STREAK_LINE = "Creatine streak 1 days"
 
 
 class RecordingNotifier:
@@ -173,6 +186,54 @@ class AppTests(unittest.TestCase):
         restarted = self.fresh_app()
 
         self.assertEqual(restarted.rate(token, RATING_EASY), "rated")
+
+
+    def creatine_days(self):
+        return [event["day"] for event in load_events(self.paths) if event["type"] == EVENT_CREATINE]
+
+    def test_the_creatine_reminder_carries_a_taken_button_for_its_own_day(self):
+        self.app.show_nudge(CREATINE)
+
+        buttons = self.notifier.cards[-1].buttons
+        self.assertEqual([button.arguments for button in buttons], [(COMMAND_TAKEN, TODAY.isoformat())])
+
+    def test_taken_tapped_twice_logs_the_day_once(self):
+        self.app.take_creatine(TODAY.isoformat())
+        repeated = self.fresh_app().take_creatine(TODAY.isoformat())
+
+        self.assertEqual(self.creatine_days(), [TODAY.isoformat()])
+        self.assertEqual(repeated, STATUS_ALREADY_TAKEN)
+
+    def test_the_creatine_streak_counts_consecutive_taken_days_and_a_missed_day_breaks_it(self):
+        self.app.take_creatine(TWO_DAYS_AGO)
+        self.app.take_creatine(TODAY.isoformat())
+
+        self.assertEqual(self.fresh_app().creatine_streak(TODAY), ONE_DAY_STREAK)
+
+        self.app.take_creatine(YESTERDAY)
+
+        self.assertEqual(self.fresh_app().creatine_streak(TODAY), THREE_DAY_STREAK)
+
+    def test_the_creatine_streak_holds_until_today_is_taken(self):
+        self.app.take_creatine(YESTERDAY)
+
+        self.assertEqual(self.fresh_app().creatine_streak(TODAY), ONE_DAY_STREAK)
+
+    def test_a_future_or_unreadable_day_logs_nothing(self):
+        for day_text in (TOMORROW, UNREADABLE_DAY):
+            self.assertTrue(self.app.take_creatine(day_text).startswith("ignored"))
+
+        self.assertEqual(self.creatine_days(), [])
+
+    def test_stats_show_the_creatine_streak_unless_the_reminder_is_off(self):
+        self.app.take_creatine(TODAY.isoformat())
+
+        self.assertIn(ONE_DAY_STREAK_LINE, stats_text(self.app))
+        self.assertIn(ONE_DAY_STREAK_LINE, phone_stats_text(self.app))
+
+        self.app.config["nudges"][CREATINE] = REMINDER_OFF
+
+        self.assertNotIn(ONE_DAY_STREAK_LINE, stats_text(self.app))
 
 
 if __name__ == "__main__":

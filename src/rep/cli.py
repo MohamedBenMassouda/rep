@@ -36,7 +36,7 @@ EXIT_PROBLEM = 1
 
 
 SYNCED_COMMANDS = ("tick", "now", "answer", "rate", "pause", "stop", "resume", "away", "rest", "coach", "session",
-                   "summary", "dismiss", "test", "today", "stats", "routine", "export", "import", "sync-upload")
+                   "taken", "summary", "dismiss", "test", "today", "stats", "routine", "export", "import", "sync-upload")
 
 
 def pack_for(config):
@@ -82,6 +82,9 @@ def forwarded_arguments(arguments):
 
     if command == "rest":
         return [command, arguments.group, str(arguments.days)]
+
+    if command == "taken" and arguments.day:
+        return [command, arguments.day]
 
     return [command]
 
@@ -282,6 +285,8 @@ def parser():
     rest = commands.add_parser("rest", help="leave a group out of the challenges for some days (0 brings it back)")
     rest.add_argument("group", help="push, pull, legs, core or skill")
     rest.add_argument("days", type=int)
+    taken = commands.add_parser("taken", help="log today's creatine (or an earlier day's)")
+    taken.add_argument("day", nargs="?", help="YYYY-MM-DD, today when left out")
     commands.add_parser("coach", help="an AI review of your week and what to change")
     session = commands.add_parser("session", help="log a training session today")
     setattr(session.add_argument("kind"), COMPLETION_COMMAND, ("routine", "--names"))
@@ -351,6 +356,8 @@ def dispatch(paths, arguments):
         print(build_app(paths).resume())
     elif command == "rest":
         print(build_app(paths).rest(arguments.group, arguments.days))
+    elif command == "taken":
+        print(build_app(paths).take_creatine(arguments.day))
     elif command == "coach":
         dispatch_read(build_app(paths), arguments)
     elif command == "away":
