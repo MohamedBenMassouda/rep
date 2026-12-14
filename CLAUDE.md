@@ -167,7 +167,7 @@ its state transition runs again from the top:
 - **Reps typed in Telegram** wait in `pending["typed"]` until the rating; `App.rate()` uses them when
   the button carries no reps.
 - **Telegram commands** (`/now`, `/session`, `/today`, `/stats`, `/routine`, `/summary`, `/test`, `/pause`, `/away`,
-  `/coach`, `/pain`, `/help`)
+  `/coach`, `/pain`, `/lift`, `/help`)
   answer in plain text, never `parse_mode`, and are split at `MESSAGE_LIMIT`. Stats for the phone
   come from `charts.phone_stats_text()`, which shares its rows with the terminal's `stats_text()`.
 - **The max test in Telegram** keeps its progress in the `max_test` setting (absolute position and
@@ -246,6 +246,18 @@ its state transition runs again from the top:
   without it `Brain(can_ask_model=False)` answers as before.
 - The desktop reads the key from `[ai] key_file`; the key never goes into the synced config.
 
+### Lyfta
+
+- `lyfta.py` is pure: `missing_urls()` says which Lyfta API reads a `/lift` call still needs (the
+  templates and the last `HISTORY_DAYS` of workouts, then the day's template), and `lift_text()`
+  turns the answers into the message. `entry.py` only loops `missing_urls()` for at most
+  `MAXIMUM_REQUEST_ROUNDS`; a failed read is stored as `None`, so it is never asked again.
+- The same two-step shape as the model: `Brain` returns `outcome["lyfta"]`, `entry.py` reads and
+  calls `Brain.lyfta_answered()`. `tick()` returns one at `[lyfta] send_time`, marked done for the
+  day in the `lift_day` setting before the read, so a failed read never retries every 3 minutes.
+- The Worker holds `LYFTA_API_KEY`; without it `/lift` explains the setup. Lyfta sends every set
+  with `is_completed` false, so it is never filtered on; warm-ups are `set_type_id` 1.
+
 ### Results, retries, errors
 
 No retries. Subprocess calls (`qs`, `notify-send`, `pactl`, `pw-dump`, `systemctl`, the line
@@ -257,7 +269,7 @@ User mistakes (no config, a broken pack) exit with `EXIT_PROBLEM` and one readab
 
 `unittest` from the standard library, in `tests/` (`test_progression.py`, `test_scheduler.py`,
 `test_app.py`, `test_maxtest.py`, `test_backup.py`, `test_cloud.py`, `test_sync.py`, `test_away.py`,
-`test_ai.py`, `test_assistant.py`). Shared fixtures
+`test_ai.py`, `test_assistant.py`, `test_lyfta.py`). Shared fixtures
 are in `tests/helpers.py`, including `sqlite_execute()` for the cloud store.
 
 - **No network, no secret store, no real vendor API from the test suite.** Fake HTTP at the

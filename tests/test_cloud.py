@@ -3,7 +3,7 @@ import unittest
 import zoneinfo
 
 from rep.app import ANSWER_DONE, MEETING_PAUSE_MINUTES, STAGE_RATE
-from rep.cloud import (AI_NOT_SET_UP, DESKTOP_COMMAND, DESKTOP_SYNC, MAXIMUM_TEST_RESULT, NOT_CONFIGURED,
+from rep.cloud import (AI_NOT_SET_UP, DESKTOP_COMMAND, DESKTOP_SYNC, LYFTA_NOT_SET_UP, MAXIMUM_TEST_RESULT, NOT_CONFIGURED,
                        NOTE_NOT_UNDERSTOOD, NOTE_SKIPPED, NOTED_REPLY, PURPOSE_COACH, PURPOSE_NOTE, STATUS_TESTING, TEST_NOT_RUNNING, TEST_SESSION_SECONDS, Brain, SqlStore)
 from rep.notifiers.telegram import METHOD_CLEAR_BUTTONS, METHOD_SEND
 from rep.progression import RATING_STEADY
@@ -11,6 +11,7 @@ from rep.notifiers.telegram import MESSAGE_LIMIT, TEST_START, split_message
 from rep.store import EVENT_CREATINE, EVENT_SESSION, EVENT_SET, EVENT_SKIP, EVENT_TEST, new_event
 from rep.sync import pack_digest
 from rep.config import DEFAULTS
+from rep.lyfta import template_url, templates_url, workouts_url
 from tests.helpers import config_with, default_pack_raw, model_json, model_response, seeded_random, sqlite_execute
 
 OWNER_CHAT = "1001"
@@ -36,6 +37,10 @@ REPS_WRITTEN = 11
 REST_DAYS = 3
 CREATINE = "creatine"
 NUDGE_STATUS = "nudge"
+LYFTA_SETTINGS = {"collection": "Upper Priority v2", "send_time": "08:00"}
+LYFTA_TEMPLATE_ID = 11
+WEDNESDAY_TEMPLATE_TITLE = "D2 Lower (Wed)"
+BEFORE_SEND_TIME_UTC = datetime.datetime(2026, 11, 18, 6, 0, tzinfo=datetime.timezone.utc)
 
 
 def telegram_calls(outcome, method):
@@ -56,14 +61,27 @@ class CloudTests(unittest.TestCase):
         self.moment = MORNING_UTC
         self.can_ask_model = False
         self.ai_settings = DEFAULTS["ai"]
+        self.can_read_lyfta = False
+        self.lyfta_settings = DEFAULTS["lyfta"]
 
     def brain(self):
         return Brain(SqlStore(self.execute), OWNER_CHAT, clock=lambda: self.moment, chooser=seeded_random(),
-                     can_ask_model=self.can_ask_model)
+                     can_ask_model=self.can_ask_model, can_read_lyfta=self.can_read_lyfta)
 
     def with_model(self):
         self.can_ask_model, self.ai_settings = True, MODEL_SETTINGS
         self.sync()
+
+    def with_lyfta(self):
+        self.can_read_lyfta, self.lyfta_settings = True, LYFTA_SETTINGS
+        self.sync()
+
+    def lyfta_answers(self, call):
+        template = {"data": {"title": WEDNESDAY_TEMPLATE_TITLE, "exercises": []}}
+
+        return {templates_url(): {"templates": [{"id": LYFTA_TEMPLATE_ID, "title": WEDNESDAY_TEMPLATE_TITLE,
+                                                 "collection_title": LYFTA_SETTINGS["collection"]}]},
+                workouts_url(call["start_day"]): {"workouts": []}, template_url(LYFTA_TEMPLATE_ID): template}
 
     def answer_model(self, outcome, response):
         return self.brain().model_answered(outcome["model"], response)
@@ -71,7 +89,8 @@ class CloudTests(unittest.TestCase):
     def sync_report(self, cursor=None):
         pack = default_pack_raw()
 
-        return {"config": config_with(conditions=NO_CHECKS, nudges=NO_CREATINE, ai=self.ai_settings), "pack": pack, "pack_digest": pack_digest(pack),
+        return {"config": config_with(conditions=NO_CHECKS, nudges=NO_CREATINE, ai=self.ai_settings,
+                                     lyfta=self.lyfta_settings), "pack": pack, "pack_digest": pack_digest(pack),
                 "timezone": TIMEZONE, "cursor": cursor}
 
     def sync(self, cursor=None):
@@ -563,6 +582,43 @@ class CloudTests(unittest.TestCase):
         creatine = [event for event in self.brain().export()["events"] if event["type"] == EVENT_CREATINE]
         self.assertEqual(len(creatine), LONG_STREAK_DAYS)
         self.assertEqual(self.brain().build_app().creatine_streak(today), LONG_STREAK_DAYS)
+
+    def test_lift_says_how_to_set_it_up_without_a_lyfta_key(self):
+        self.sync()
+
+        outcome = self.send("/lift")
+
+        self.assertIsNone(outcome["lyfta"])
+        self.assertEqual(self.replies(outcome), LYFTA_NOT_SET_UP)
+
+    def test_lift_reads_lyfta_and_sends_the_targets_of_the_day(self):
+        self.with_lyfta()
+
+        outcome = self.send("/lift")
+        answered = self.brain().lyfta_answered(outcome["lyfta"], self.lyfta_answers(outcome["lyfta"]))
+
+        self.assertTrue(self.replies(answered).startswith(WEDNESDAY_TEMPLATE_TITLE))
+
+    def test_the_morning_targets_go_out_once_a_day_after_the_send_time(self):
+        self.with_lyfta()
+
+        first, second = self.brain().tick(), self.brain().tick()
+
+        self.assertIsNotNone(first["lyfta"])
+        self.assertIsNone(second["lyfta"])
+
+    def test_no_morning_targets_before_the_send_time(self):
+        self.moment = BEFORE_SEND_TIME_UTC
+        self.with_lyfta()
+
+        self.assertIsNone(self.brain().tick()["lyfta"])
+
+    def test_a_morning_without_a_lyfta_day_sends_nothing(self):
+        self.with_lyfta()
+        call = self.brain().tick()["lyfta"]
+        answers = {**self.lyfta_answers(call), templates_url(): {"templates": []}}
+
+        self.assertEqual(self.brain().lyfta_answered(call, answers)["telegram"], [])
 
 
 if __name__ == "__main__":

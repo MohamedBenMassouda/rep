@@ -152,7 +152,7 @@ number before tapping how it felt. The bot also takes `/now` (a challenge right 
 `/summary`, `/test` (the max test, one question at a time; `/skip` and `/cancel` work during it),
 `/pause` (nothing for 60 minutes, `/pause 90` for longer, `/pause 0` to resume), `/stop` and `/resume`
 (no cards at all until you resume), `/away` (your away days; `/away tomorrow 14` stops challenges at
-14:00 that day, `/away friday home` undoes it), `/coach` and `/pain` (with the AI set up, below) and
+14:00 that day, `/away friday home` undoes it), `/coach` and `/pain` (with the AI set up, below), `/lift` (with Lyfta set up, below) and
 `/help`. Export and import stay on the desktop.
 
 You need [uv](https://docs.astral.sh/uv/), Node.js, `rsync` and a free Cloudflare account.
@@ -246,6 +246,28 @@ Groq, OpenAI. The model has to support JSON schema answers (`response_format`).
 What goes to the provider: your targets, the last week of sets and skips, your max tests and what
 you write. The cloud needs the key too: `uv run pywrangler secret put AI_KEY` in `worker/`. No
 retries: if the model is busy or slow you get a short "try again" and nothing changes.
+
+## Lyfta targets (optional, cloud only)
+
+If you log gym sessions in [Lyfta](https://lyfta.app), the cloud reads them (read-only personal API)
+and tells you what to lift. Name the Lyfta collection that holds your training days; each day's
+template title carries its weekday, like `D1 Upper Strength (Mon)`:
+
+```toml
+[lyfta]
+collection = "Upper Priority v2"
+send_time = "08:00"
+```
+
+Generate a key at my.lyfta.app/community/api and give it to the Worker:
+`uv run pywrangler secret put LYFTA_API_KEY < ~/.config/lyfta/api_key` in `worker/`.
+
+- At `send_time` on a day whose template matches the weekday, Telegram gets that day's targets
+  (`off` turns the push off). `/lift` asks any time, `/lift d3` for another day by title.
+- Rules per exercise, from the last session of the same day: every working set at the top of the
+  template's rep range adds 2.5 kg; otherwise the same weight with one more rep per set; three
+  sessions at the same weight without more reps back off 10%. Bodyweight exercises at the top ask
+  for a harder variation. Warm-up sets don't count. A set without a rep range uses 6-10.
 
 ## Development
 

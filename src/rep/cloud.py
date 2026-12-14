@@ -10,6 +10,7 @@ from rep.app import ANSWER_SKIP, ANSWERS, MEETING_PAUSE_MINUTES, STAGE_RATE, STA
 from rep.assistant import (NOTE_DONE, NOTE_SKIP, coach_reply, coach_request, note_answer, note_request, pain_answer,
                            pain_request)
 from rep.catalog import parse_pack
+from rep.lyfta import chosen_template, lift_call, lift_text, templates_url
 from rep.notifiers import Card, OutboxNotifier, card_to_dict
 from rep.charts import phone_stats_text
 from rep.config import DEFAULTS, merge
@@ -20,6 +21,7 @@ from rep.notifiers.telegram import (CALLBACK_SEPARATOR, MESSAGE_LIMIT, ONE_PER_R
                                     replaces_open_message, routine_text, send_card, send_long_text, send_text,
                                     session_picker, step_picker, today_text)
 from rep.routine import describe_sessions
+from rep.scheduler import clock_time_reached
 from rep.progression import RATINGS
 from rep.store import EVENT_TEST, empty_state
 
@@ -32,6 +34,7 @@ SETTING_TODAY = "today"
 SETTING_OPEN_MESSAGE = "open_message"
 SETTING_LAST_UPDATE = "last_telegram_update"
 SETTING_MAX_TEST = "max_test"
+SETTING_LIFT_DAY = "lift_day"
 TEST_SESSION_SECONDS = 7200
 MAXIMUM_TEST_RESULT = 999
 DEFAULT_TIMEZONE = "UTC"
@@ -63,6 +66,8 @@ TELEGRAM_RESUME = "/resume"
 TELEGRAM_AWAY = "/away"
 TELEGRAM_COACH = "/coach"
 TELEGRAM_PAIN = "/pain"
+TELEGRAM_LIFT = "/lift"
+LIFT_PUSH = "push"
 PURPOSE_COACH = "coach"
 PURPOSE_NOTE = "note"
 PURPOSE_PAIN = "pain"
@@ -87,6 +92,8 @@ STATUS_DUPLICATE = "duplicate update"
 STATUS_ANSWERED = "answered"
 STATUS_TESTING = "max test in progress"
 STATUS_ASKING = "asking the model"
+STATUS_READING_LYFTA = "reading lyfta"
+STATUS_NO_LIFT_DAY = "no lyfta day today"
 ANSWER_ARGUMENT_COUNT = 3
 AWAY_ARGUMENT_COUNT = 3
 BARE_COMMAND_ARGUMENT_COUNT = 1
@@ -112,6 +119,7 @@ TELEGRAM_HELP = "\n".join((
     "/test: the max test, one question at a time (/skip, /cancel)",
     "/coach: a review of your week and what to change",
     "/pain: say what hurts (/pain left shoulder) and get advice and rest options",
+    "/lift: today's Lyfta targets: more weight, more reps or a back-off (or /lift d3)",
     "While a card waits, you can also write what you did: did 12, 2 left; or: skip, my wrist hurts.",
     f"/pause: no challenges for {MEETING_PAUSE_MINUTES} minutes (or /pause 90; /pause 0 resumes)",
     "/stop: no challenges or nudges until /resume",
@@ -124,6 +132,8 @@ AI_NOT_SET_UP = ("No AI model is set up: fill [ai] url and model in your desktop
 NOTE_NOT_UNDERSTOOD = "I didn't get that. Tap the card, or write something like: did 12, 2 left."
 NOTE_SKIPPED = "Skipped."
 PAIN_NO_ANSWER = "No advice came back. Try again in a minute, or rest that area with /pause."
+LYFTA_NOT_SET_UP = ("Lyfta isn't set up: set [lyfta] collection in your desktop config, run rep tick, "
+                    "and give the Worker the LYFTA_API_KEY secret.")
 PAIN_NEEDS_TEXT = "Say what hurts, like: /pain left shoulder when I push."
 NO_REST_LABEL = "Keep going"
 TEST_INTRO = f"{TEST_INSTRUCTIONS} Send each result as a number, /skip to leave one out, /cancel to stop."
@@ -232,7 +242,7 @@ def pack_from_text(text):
 
 
 def empty_outcome(text):
-    return {"text": text, "telegram": [], "cards": [], "model": None}
+    return {"text": text, "telegram": [], "cards": [], "model": None, "lyfta": None}
 
 
 def parsed_rate_arguments(arguments):
@@ -249,8 +259,9 @@ def parsed_rate_arguments(arguments):
 
 
 class Brain:
-    def __init__(self, store, chat_id=None, clock=None, chooser=None, can_ask_model=False):
+    def __init__(self, store, chat_id=None, clock=None, chooser=None, can_ask_model=False, can_read_lyfta=False):
         self.store, self.chat_id, self.can_ask_model = store, str(chat_id or ""), can_ask_model
+        self.can_read_lyfta = can_read_lyfta
         self.clock = clock or (lambda: datetime.datetime.now(datetime.timezone.utc))
         self.chooser = chooser or random.Random()
         self.zone = None
@@ -311,8 +322,10 @@ class Brain:
             return empty_outcome(NOT_CONFIGURED)
 
         app = self.build_app()
+        outcome = self.finish(app, app.tick())
+        outcome["lyfta"] = self.morning_lift()
 
-        return self.finish(app, app.tick())
+        return outcome
 
     def command(self, arguments):
         if not self.configured():
@@ -515,6 +528,9 @@ class Brain:
         if command in (TELEGRAM_COACH, TELEGRAM_PAIN) and not self.model_ready():
             return self.reply(STATUS_HELP, AI_NOT_SET_UP)
 
+        if command == TELEGRAM_LIFT:
+            return self.lift(argument)
+
         if command == TELEGRAM_COACH:
             return self.model_call(PURPOSE_COACH, coach_request(self.build_app()), {})
 
@@ -544,6 +560,43 @@ class Brain:
             return self.reply(outcome["text"], outcome["text"])
 
         return self.telegram_report(command)
+
+    def lyfta_settings(self):
+        return merge(DEFAULTS, self.store.setting(SETTING_CONFIG) or {})["lyfta"]
+
+    def lyfta_ready(self):
+        return self.can_read_lyfta and self.configured() and bool(self.lyfta_settings()["collection"])
+
+    def lift_request(self, wanted):
+        config = merge(DEFAULTS, self.store.setting(SETTING_CONFIG) or {})
+
+        return lift_call(config["lyfta"]["collection"], self.local_now().date(), wanted,
+                         config["profile"]["body_weight_kg"])
+
+    def lift(self, wanted):
+        if not self.lyfta_ready():
+            return self.reply(STATUS_HELP, LYFTA_NOT_SET_UP)
+
+        return {**empty_outcome(STATUS_READING_LYFTA), "lyfta": self.lift_request(wanted)}
+
+    def morning_lift(self):
+        today = self.local_now().date().isoformat()
+
+        if not self.lyfta_ready() or self.store.setting(SETTING_LIFT_DAY) == today:
+            return None
+
+        if not clock_time_reached(self.local_now(), self.lyfta_settings()["send_time"]):
+            return None
+
+        self.store.put_setting(SETTING_LIFT_DAY, today)
+
+        return {**self.lift_request(""), LIFT_PUSH: True}
+
+    def lyfta_answered(self, call, answers):
+        if call.get(LIFT_PUSH) and chosen_template(call, answers.get(templates_url())) is None:
+            return empty_outcome(STATUS_NO_LIFT_DAY)
+
+        return self.reply(STATUS_ANSWERED, lift_text(call, answers))
 
     def model_ready(self):
         settings = (self.store.setting(SETTING_CONFIG) or {}).get("ai")

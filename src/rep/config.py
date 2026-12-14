@@ -41,6 +41,7 @@ DEFAULTS = {
     "conditions": {"pause_files": [], "check_microphone": True, "check_screen_share": True},
     "sync": {"url": "", "token": ""},
     "ai": {"url": "", "model": "", "key_file": "~/.config/rep/ai-key"},
+    "lyfta": {"collection": "", "send_time": "08:00"},
 }
 
 
