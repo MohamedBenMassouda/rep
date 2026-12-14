@@ -3,12 +3,14 @@ import json
 from workers import DurableObject, Response, WorkerEntrypoint, fetch
 
 from rep.cloud import Brain, SqlStore
+from rep.lyfta import MAXIMUM_REQUEST_ROUNDS, missing_urls
 from rep.notifiers.telegram import method_url, request_body
 from rep.web import bearer_headers
 
 SECRET_TELEGRAM_TOKEN = "TELEGRAM_TOKEN"
 SECRET_TELEGRAM_CHAT = "TELEGRAM_CHAT_ID"
 SECRET_AI_KEY = "AI_KEY"
+SECRET_LYFTA_KEY = "LYFTA_API_KEY"
 NO_SECRET = ""
 EMPTY_BODY = ""
 EMPTY_JSON_OBJECT = "{}"
@@ -38,7 +40,8 @@ class RepBrain(DurableObject):
 
     def brain(self):
         return Brain(self.store, secret(self.env, SECRET_TELEGRAM_CHAT),
-                     can_ask_model=bool(secret(self.env, SECRET_AI_KEY)))
+                     can_ask_model=bool(secret(self.env, SECRET_AI_KEY)),
+                     can_read_lyfta=bool(secret(self.env, SECRET_LYFTA_KEY)))
 
     async def deliver(self, brain, calls):
         token = secret(self.env, SECRET_TELEGRAM_TOKEN)
@@ -67,6 +70,23 @@ class RepBrain(DurableObject):
         except (OSError, ValueError):
             return None
 
+    async def read_lyfta(self, url):
+        try:
+            response = await fetch(url, headers=bearer_headers(secret(self.env, SECRET_LYFTA_KEY)))
+
+            return await response.json()
+        except (OSError, ValueError):
+            return None
+
+    async def lyfta_answers(self, call):
+        answers = {}
+
+        for request_round in range(MAXIMUM_REQUEST_ROUNDS):
+            for url in missing_urls(call, answers):
+                answers[url] = await self.read_lyfta(url)
+
+        return answers
+
     async def settle(self, brain, outcome):
         await self.deliver(brain, outcome["telegram"])
         call = outcome.get("model")
@@ -75,10 +95,16 @@ class RepBrain(DurableObject):
             answered = brain.model_answered(call, await self.ask_model(call["request"]))
             await self.deliver(brain, answered["telegram"])
 
+        lift = outcome.get("lyfta")
+
+        if lift:
+            answered = brain.lyfta_answered(lift, await self.lyfta_answers(lift))
+            await self.deliver(brain, answered["telegram"])
+
     async def tick(self):
         brain = self.brain()
         outcome = brain.tick()
-        await self.deliver(brain, outcome["telegram"])
+        await self.settle(brain, outcome)
 
         return outcome["text"]
 
